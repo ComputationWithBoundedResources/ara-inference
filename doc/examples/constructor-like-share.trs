@@ -1,0 +1,13 @@
+(VAR x y n)
+(RULES
+  start(n) -> loop(n, g(s(n)))
+  g(z) -> z
+  loop(s(n), y) -> c(f(y), loop(n, y))
+  f(g(x)) -> w(x)
+  w(s(x)) -> w(x)
+)
+(STRATEGY INNERMOST)
+(STARTTERM CONSTRUCTOR-BASED)
+(COMMENT
+  The defined symbol g occurs below the root of the left-hand side f(g(x)).
+  Derivation height of start(s^n(z)) is n^2+3n+1; a linear bound is unsound.)

@@ -444,6 +444,8 @@ shiftConstraints isLower recCtrs nonRecCtrs (nr, Signature (n,_,False,isCf) _ _)
 shiftConstraints False recCtrs nonRecCtrs (nr, Signature (n,_,True,isCf) [] _) = []
 shiftConstraints isLower recCtrs nonRecCtrs sig@(nr, Signature (n,_,True,isCf) lhs rhs)
   | null (lhsSig (snd sig)) = [([],(sigRefCst isCf nr, Zero))] -- One (sigRefRet isCf "" nr)))]
+  | isNothing mCtrSig =        -- constructor-like defined symbol: release no potential
+      [(map (\p -> (sigRefParam isCf "" nr p, Zero)) [0..length lhs-1], (sigRefCst isCf nr, Zero))]
   | forceInterl && length lhsDts < 2 =
       throw $ FatalException $
       "Not enough parameter types for interleaving! Constructor: " ++ show n
@@ -459,7 +461,8 @@ shiftConstraints isLower recCtrs nonRecCtrs sig@(nr, Signature (n,_,True,isCf) l
        , (sigRefCst isCf nr, if isLower
                              then One (sigRefRet isCf "" nr)
                              else Zero))]
-  where ctrSig = fromJust $ find ((==n) . fst4 . lhsRootSym) (recCtrs ++ nonRecCtrs)
+  where mCtrSig = find ((==n) . fst4 . lhsRootSym) (recCtrs ++ nonRecCtrs)
+        ctrSig = fromJust mCtrSig
         rhsDt = fst (rhsSig ctrSig)
         lhsDts = map fst (lhsSig ctrSig)
         lhsBools = map (== rhsDt) lhsDts

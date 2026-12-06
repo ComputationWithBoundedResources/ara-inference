@@ -46,6 +46,7 @@ module Data.Rewriting.ARA.ByInferenceRules.Analyzer.Ops
 
 
 import           Data.Function                                              (on)
+import           Data.Rewriting.ARA.ByInferenceRules.Analyzer.ConstructorLike
 import           Data.Rewriting.ARA.ByInferenceRules.Analyzer.StartingProve
 import           Data.Rewriting.ARA.ByInferenceRules.AnalyzerCondition
 import           Data.Rewriting.ARA.ByInferenceRules.AnalyzerDatatype
@@ -128,7 +129,10 @@ analyzeProblem args reachability prob =
              print (text "Starting Proves:" $+$ prettyProve sp)
 #endif
            let -- solution :: Prove f v f dt dt cn -- the final solution
-               solution = (\x -> x { provenInfTreeNodes = provenInfTreeNodes x }) (analyzeProve Nothing [sp])
+               solution = withFamilies $ (\x -> x { provenInfTreeNodes = provenInfTreeNodes x }) (analyzeProve Nothing [sp])
+               withFamilies
+                 | lowerbound args || isJust (lowerboundArg args) = id
+                 | otherwise = addConstructorLikeFamilies
 
            let snd6 (_,x,_,_,_,_) = x
 

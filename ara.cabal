@@ -20,6 +20,7 @@ library
                      , Data.Rewriting.ARA.InferTypes
                      , Data.Rewriting.ARA.CompletelyDefined
                      , Data.Rewriting.ARA.ByInferenceRules.Analyzer
+                     , Data.Rewriting.ARA.ByInferenceRules.Analyzer.ConstructorLike
                      , Data.Rewriting.ARA.ByInferenceRules.Analyzer.Ops
                      , Data.Rewriting.ARA.ByInferenceRules.Analyzer.StartingProve
                      , Data.Rewriting.ARA.ByInferenceRules.AnalyzerCondition

@@ -49,6 +49,7 @@ import           Data.Array
 import           Data.Function
 import           Data.List
 import           Data.Maybe
+import qualified Data.Set                                            as S
 
 import           Debug.Trace
 
@@ -61,15 +62,16 @@ analyzeReachability prob =
   concat $ zipWith (\a b -> (map (\x -> (fst3 $ fromVert (fst x), b)) a)) (reverse reachGroups) [0 ..]
   where
     ruls = allRules (rules prob)
-    fs = map (tail . filter (`elem` defFuns) . funs) ruls
+    fs = map (tail . filter (`S.member` defFuns) . funs) ruls
     getTopFun (Fun f _) = [f]
     getTopFun _         = []
     rootFuns = concatMap (getTopFun . lhs) ruls
-    ctrs = [ cn | dt <- fromMaybe [] (datatypes prob), Constructor cn _ <- constructors dt ]
+    rootFunSet = S.fromList rootFuns
+    ctrs = S.fromList [ cn | dt <- fromMaybe [] (datatypes prob), Constructor cn _ <- constructors dt ]
     defFuns = case datatypes prob of
-      Nothing -> rootFuns
-      Just _  -> nub $ rootFuns ++ filter (`notElem` ctrs) (concatMap funs ruls)
-    ruleLessFuns = filter (`notElem` rootFuns) defFuns
+      Nothing -> rootFunSet
+      Just _  -> rootFunSet `S.union` S.fromList (concatMap (filter (`S.notMember` ctrs) . funs) ruls)
+    ruleLessFuns = S.toList (defFuns `S.difference` rootFunSet)
     edgs =
       map (\((a, b, c):xs) -> (a, b, c ++ concatMap thd3 xs)) $
       groupBy ((==) `on` fst3) $ sortBy (compare `on` fst3) $

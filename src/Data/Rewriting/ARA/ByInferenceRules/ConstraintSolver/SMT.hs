@@ -122,9 +122,10 @@ z3 logic timeo =
   parseZ3
 
 
--- | z3 accepts only a whole number of seconds for @-T:@; round up to at least one second.
+-- | z3 accepts only a whole number of seconds for @-T:@. Round down, so the solver stays within
+-- the scaled budget, but use at least one second (also for zero or negative budgets).
 z3Seconds :: Double -> Integer
-z3Seconds = max 1 . ceiling
+z3Seconds = max 1 . floor
 
 minismt :: T.Text -> Maybe Double -> SMTProblem
 minismt logic timeo =

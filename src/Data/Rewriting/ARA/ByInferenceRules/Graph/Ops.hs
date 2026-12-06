@@ -40,6 +40,7 @@ module Data.Rewriting.ARA.ByInferenceRules.Graph.Ops
 
 import           Data.Graph
 import           Data.Rewriting.ARA.ByInferenceRules.HelperFunctions
+import           Data.Rewriting.Typed.Datatype
 import           Data.Rewriting.Typed.Problem
 import           Data.Rewriting.Typed.Rule
 
@@ -51,7 +52,11 @@ import           Data.Maybe
 
 import           Debug.Trace
 
-analyzeReachability :: (Eq f, Ord f) => Problem f v s sDt dt cn -> [(f, Integer)]
+-- | Assign every defined symbol the number of its strongly connected component in the call
+-- graph. Defined symbols are all function symbols of the rules that are not constructors of a
+-- datatype, so a defined symbol without rules (e.g. after usable-rules filtering) gets its own
+-- component without outgoing edges instead of being left out.
+analyzeReachability :: (Eq f, Ord f) => Problem f v s sDt dt f -> [(f, Integer)]
 analyzeReachability prob =
   concat $ zipWith (\a b -> (map (\x -> (fst3 $ fromVert (fst x), b)) a)) (reverse reachGroups) [0 ..]
   where
@@ -59,10 +64,16 @@ analyzeReachability prob =
     fs = map (tail . filter (`elem` defFuns) . funs) ruls
     getTopFun (Fun f _) = [f]
     getTopFun _         = []
-    defFuns = concatMap (getTopFun . lhs) ruls
+    rootFuns = concatMap (getTopFun . lhs) ruls
+    ctrs = [ cn | dt <- fromMaybe [] (datatypes prob), Constructor cn _ <- constructors dt ]
+    defFuns = case datatypes prob of
+      Nothing -> rootFuns
+      Just _  -> nub $ rootFuns ++ filter (`notElem` ctrs) (concatMap funs ruls)
+    ruleLessFuns = filter (`notElem` rootFuns) defFuns
     edgs =
       map (\((a, b, c):xs) -> (a, b, c ++ concatMap thd3 xs)) $
-      groupBy ((==) `on` fst3) $ sortBy (compare `on` fst3) $ zipWith (\a b -> (a, a, b)) defFuns fs
+      groupBy ((==) `on` fst3) $ sortBy (compare `on` fst3) $
+      zipWith (\a b -> (a, a, b)) rootFuns fs ++ map (\f -> (f, f, [])) ruleLessFuns
     (graph, fromVert, toVertM) = graphFromEdges edgs
     edgeConns = edges graph
     toVert = fromJust . toVertM

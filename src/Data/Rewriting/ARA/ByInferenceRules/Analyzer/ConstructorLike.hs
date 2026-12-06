@@ -16,8 +16,6 @@ module Data.Rewriting.ARA.ByInferenceRules.Analyzer.ConstructorLike
     ) where
 
 import           Data.Rewriting.ARA.ByInferenceRules.AnalyzerCondition
-import           Data.Rewriting.ARA.ByInferenceRules.AnalyzerDatatype
-import           Data.Rewriting.ARA.ByInferenceRules.AnalyzerSignature
 import           Data.Rewriting.ARA.ByInferenceRules.HelperFunctions
 import           Data.Rewriting.ARA.ByInferenceRules.Operator
 import           Data.Rewriting.ARA.ByInferenceRules.Prove
@@ -25,6 +23,7 @@ import           Data.Rewriting.Typed.Problem
 import           Data.Rewriting.Typed.Rule
 import           Data.Rewriting.Typed.Signature
 
+import           Data.Maybe                                     (fromMaybe)
 import qualified Data.Set                                       as Set
 
 -- | @constructorLikeSymbols rls@ returns the function symbols occurring below
@@ -54,17 +53,19 @@ addConstructorLikeFamilies prv
         aSigs = signatureMap prv
         cfSigs = costFreeSigs prv
         conds = conditions prv
-        aShadows = shadows False aSigs
-        cfShadows = shadows True cfSigs
+        aShadows = shadows False aSigs (repeat Nothing)
+        -- Consecutive cost-free signatures sharing a group number form one
+        -- group, so every cost-free copy gets a group number of its own.
+        cfShadows = shadows True cfSigs (map Just [maximum (-1 : map snd3 cfSigs) + 1 ..])
 
         isConstructorLike (Signature (n,_,isCtr,_) _ _) = not isCtr && n `Set.member` cl
 
-        shadows isCf sigs =
-          zipWith (shadow isCf) [length sigs ..]
+        shadows isCf sigs grps =
+          zipWith3 (shadow isCf) [length sigs ..] grps
           [ (nr, s) | (nr, s@(sig,_,_)) <- zip [0..] sigs, isConstructorLike sig ]
 
-        shadow isCf nrNew (nr, (Signature (n,k,_,cf) lhs' rhs', grp, _)) =
-          ( (Signature (n,k,True,cf) lhs' rhs', grp, "constructor-like family")
+        shadow isCf nrNew mGrp (nr, (Signature (n,k,_,cf) lhs' rhs', grp, _)) =
+          ( (Signature (n,k,True,cf) lhs' rhs', fromMaybe grp mGrp, "constructor-like family")
           , ([sigRefRet isCf "" nrNew], Eq, [sigRefRet isCf "" nr]) :
             map (\i -> ([sigRefParam isCf "" nrNew i], Eq, [sigRefParam isCf "" nr i]))
             [0 .. length lhs' - 1])

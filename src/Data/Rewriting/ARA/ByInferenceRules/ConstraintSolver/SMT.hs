@@ -118,9 +118,13 @@ use args =
 z3 :: T.Text -> Maybe Double -> SMTProblem
 z3 logic timeo =
   emptySMTProblem "z3" logic declareAsConst True
-  (["-T:" `T.append` T.pack (show $ fromJust timeo) | isJust timeo ] ++ ["-smt2"])
+  (maybe [] (\t -> ["-T:" `T.append` T.pack (show (z3Seconds t))]) timeo ++ ["-smt2"])
   parseZ3
 
+
+-- | z3 accepts only a whole number of seconds for @-T:@; round up to at least one second.
+z3Seconds :: Double -> Integer
+z3Seconds = max 1 . ceiling
 
 minismt :: T.Text -> Maybe Double -> SMTProblem
 minismt logic timeo =

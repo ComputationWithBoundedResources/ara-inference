@@ -147,11 +147,19 @@ emptySMTProblem name logic declFun getVals =
 declareAsConst n = "(declare-const " +++ n +++ " Int)\n"
 declareAsFun n = "(declare-fun " +++ n +++ " () Int)\n"
 
-doFork :: IO (Either a b) -> IO (IORef (ThreadState a b), ThreadId)
+-- | Run a solver in its own thread. Any synchronous exception escaping the solver (e.g. an
+-- error call) is recorded as a 'FatalException' result, so the thread always ends in 'Ready'
+-- and a caller polling for 'NotReady' cannot spin forever.
+doFork :: IO (Either ProgException b) -> IO (IORef (ThreadState ProgException b), ThreadId)
 doFork f = do
   ref <- newIORef NotReady
-  threadId <- forkIO (f >>= writeIORef ref . Ready)
+  threadId <- forkIO (E.try f >>= writeIORef ref . Ready . either toProgException id)
   return (ref,threadId)
+  where
+    toProgException :: SomeException -> Either ProgException b
+    toProgException e = case fromException e of
+      Just (pe :: ProgException) -> Left pe
+      Nothing                    -> Left (FatalException (displayException e))
 
 data ThreadState a b = NotReady | Ready (Either a b)
 
